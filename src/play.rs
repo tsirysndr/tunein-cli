@@ -90,6 +90,8 @@ pub async fn exec(
 
         let id = station.id.clone();
         spawn_audio_thread(&station, volume, cmd_tx, sink_cmd_rx, frame_tx);
+        // The stream is starting: let the provider count it (see `Provider::count_click`).
+        provider.count_click(&id).await;
 
         // Kept so the old audio thread can be stopped once `run` returns.
         let stop_tx = sink_cmd_tx.clone();

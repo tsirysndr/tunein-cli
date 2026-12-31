@@ -1283,6 +1283,17 @@ impl HubApp {
         Ok(())
     }
 
+    /// The stream is starting: let the provider of the station count it
+    /// (see `Provider::count_click`). A favourite can belong to another
+    /// provider than the one that is browsed right now.
+    async fn count_click(&self, record: &StationRecord) {
+        if record.provider == self.provider_name {
+            self.provider.count_click(&record.station.id).await;
+        } else if let Ok(provider) = resolve_provider(&record.provider).await {
+            provider.count_click(&record.station.id).await;
+        }
+    }
+
     async fn play_station(&mut self, mut record: StationRecord) -> Result<(), Error> {
         if record.station.stream_url.is_empty() {
             if let Some(enriched) = fetch_station(&record.provider, &record.station.id).await? {
@@ -1293,6 +1304,7 @@ impl HubApp {
         }
 
         self.audio.play(record.station.clone(), self.volume)?;
+        self.count_click(&record).await;
         self.current_station = Some(record.clone());
         self.last_station = Some(record);
         self.prepare_now_playing_poll();
