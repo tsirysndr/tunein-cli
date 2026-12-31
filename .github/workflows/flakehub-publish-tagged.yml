@@ -37,4 +37,4 @@ jobs:
           fluentci run ci flakehub-from-env
         env:
           RELEASE_VERSION: ${{ inputs.tag || github.ref_name }}
-          FLAKEHUB_PUSH_GITHUB_TOKEN: ${{ github.token }}
+          FLAKEHUB_PUSH_GITHUB_TOKEN: ${{ secrets.FLAKEHUB_PUSH_GITHUB_TOKEN }}
