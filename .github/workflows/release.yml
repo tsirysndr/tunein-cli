@@ -8,10 +8,15 @@ on:
         description: Existing release tag to build and upload
         required: true
         type: string
+      gemfury_only:
+        description: Upload existing release packages without rebuilding
+        type: boolean
+        default: false
 permissions:
   contents: write
 jobs:
   build:
+    if: ${{ !inputs.gemfury_only }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -39,5 +44,39 @@ jobs:
           TARGET: ${{ matrix.target }}
           RELEASE_VERSION: ${{ inputs.tag || github.ref_name }}
           GH_TOKEN: ${{ github.token }}
+
+  gemfury:
+    needs: build
+    if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.gemfury_only) }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Download and verify release packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+            -p '*.deb' -p '*.rpm' -p '*.deb.sha256' -p '*.rpm.sha256'
+          for pkg in *.deb *.rpm; do
+            test -s "$pkg"
+            echo "$(cut -d' ' -f1 "$pkg.sha256")  $pkg" | sha256sum --check
+          done
+      - name: Upload packages to Gemfury
+        env:
           FURY_TOKEN: ${{ secrets.FURY_TOKEN }}
           FURY_ACCOUNT: ${{ secrets.FURY_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$FURY_TOKEN" ]]; then
+            echo "Gemfury token not configured, skipping upload"
+            exit 0
+          fi
+          [[ "$FURY_ACCOUNT" =~ ^[a-zA-Z0-9_-]+$ ]]
+          for pkg in *.deb *.rpm; do
+            echo "Uploading $pkg"
+            curl -fsS --variable %FURY_TOKEN --expand-user '{{FURY_TOKEN}}:' \
+              -F "package=@$pkg" "https://push.fury.io/$FURY_ACCOUNT/"
+          done
