@@ -43,6 +43,21 @@ pub struct Settings {
     /// Treble shelf cutoff in Hz. `0` = Rockbox default 3500 Hz.
     #[serde(default)]
     pub treble_cutoff: i32,
+    /// Radio Browser only: tell the API when a station starts to play, so
+    /// that it counts for the public popularity lists (see
+    /// `Provider::count_click`). On by default, `false` sends nothing.
+    /// Not part of the Rockbox schema, so it is only written to the file
+    /// when it is switched off.
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub radiobrowser_clicks: bool,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn is_true(value: &bool) -> bool {
+    *value
 }
 
 impl Default for Settings {
@@ -54,6 +69,7 @@ impl Default for Settings {
             treble: 0,
             bass_cutoff: 0,
             treble_cutoff: 0,
+            radiobrowser_clicks: true,
         }
     }
 }
@@ -139,6 +155,28 @@ mod tests {
         assert_eq!(back.eq_band_settings, settings.eq_band_settings);
         assert_eq!(back.bass, 6);
         assert_eq!(back.treble, -3);
+    }
+
+    #[test]
+    fn radiobrowser_clicks_are_on_by_default_and_not_written() {
+        let settings: Settings = toml::from_str("eq_enabled = true\n").unwrap();
+        assert!(settings.radiobrowser_clicks);
+        assert!(Settings::default().radiobrowser_clicks);
+
+        // The file keeps the Rockbox schema as long as the clicks are on.
+        let text = toml::to_string_pretty(&settings).unwrap();
+        assert!(!text.contains("radiobrowser_clicks"));
+    }
+
+    #[test]
+    fn radiobrowser_clicks_can_be_switched_off() {
+        let mut settings: Settings = toml::from_str("radiobrowser_clicks = false\n").unwrap();
+        settings.ensure_eq_bands();
+        assert!(!settings.radiobrowser_clicks);
+
+        let text = toml::to_string_pretty(&settings).unwrap();
+        let back: Settings = toml::from_str(&text).unwrap();
+        assert!(!back.radiobrowser_clicks);
     }
 
     #[test]

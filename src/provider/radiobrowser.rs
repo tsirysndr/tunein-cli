@@ -5,14 +5,27 @@ use anyhow::Error;
 use async_trait::async_trait;
 use radiobrowser::{ApiStation, ApiTag, RadioBrowserAPI};
 use std::process::exit;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 /// A click that the server does not answer in this time is given up.
 const CLICK_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// Set once at start-up, by `--no-clicks` or by `radiobrowser_clicks = false`
+/// in `settings.toml`.
+static CLICKS_OFF: AtomicBool = AtomicBool::new(false);
+
+/// Switches the click (see `Provider::count_click`) off for this run: no
+/// provider that is created afterwards sends one.
+pub fn disable_clicks() {
+    CLICKS_OFF.store(true, Ordering::Relaxed);
+}
+
 pub struct Radiobrowser {
     client: reqwest::Client,
     base_url: String,
+    /// `false`: the user switched the click off, `count_click` sends nothing.
+    clicks: bool,
 }
 
 impl Radiobrowser {
@@ -36,6 +49,7 @@ impl Radiobrowser {
         Self {
             client,
             base_url: base_url.into(),
+            clicks: !CLICKS_OFF.load(Ordering::Relaxed),
         }
     }
 
@@ -126,8 +140,11 @@ impl Provider for Radiobrowser {
     /// Best effort: an id that is not a station uuid is not sent, a
     /// failed click is ignored, and nothing waits longer than
     /// `CLICK_TIMEOUT` for it.
+    ///
+    /// The user can switch it off: `radiobrowser_clicks = false` in
+    /// `settings.toml`, or `--no-clicks` for one run.
     async fn count_click(&self, station_id: &str) {
-        if !is_valid_uuid(station_id) {
+        if !self.clicks || !is_valid_uuid(station_id) {
             return;
         }
         let _ = self
@@ -301,6 +318,23 @@ mod tests {
             .await;
 
         provider.count_click(uuid).await;
+
+        mock.assert_async().await;
+    }
+
+    #[tokio::test]
+    pub async fn test_count_click_sends_nothing_when_switched_off() {
+        let (mut server, mut provider) = mock_provider().await;
+        provider.clicks = false;
+        let mock = server
+            .mock("GET", Matcher::Any)
+            .expect(0)
+            .create_async()
+            .await;
+
+        provider
+            .count_click("964da563-0601-11e8-ae97-52543be04c81")
+            .await;
 
         mock.assert_async().await;
     }

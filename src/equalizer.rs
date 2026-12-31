@@ -136,6 +136,9 @@ impl Equalizer {
             treble: self.treble(),
             bass_cutoff: self.bass_cutoff.load(Ordering::Relaxed),
             treble_cutoff: self.treble_cutoff.load(Ordering::Relaxed),
+            // not an equalizer value: keep what the file says, or saving
+            // the equalizer would switch the clicks on again
+            radiobrowser_clicks: Settings::load().radiobrowser_clicks,
         };
         if let Err(err) = settings.save() {
             eprintln!("warning: failed to save settings: {}", err);
