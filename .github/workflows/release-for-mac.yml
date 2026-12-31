@@ -15,12 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: x86_64-apple-darwin
-            os: macos-26-intel
-          - target: aarch64-apple-darwin
-            os: macos-26
-    runs-on: ${{ matrix.os }}
+        target: [x86_64-apple-darwin, aarch64-apple-darwin]
+    runs-on: macos-latest
     defaults:
       run:
         shell: bash

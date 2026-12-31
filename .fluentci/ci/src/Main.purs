@@ -103,6 +103,8 @@ macosRelease args = do
   void (D.setupRust { version: "stable", components: "", targets: args.target })
   void (web { source: args.source })
   S.runIn args.source [ "cargo", "build", "--release", "--locked", "--target", args.target, "--bin", "tunein" ]
+  let arch = if args.target == "x86_64-apple-darwin" then "x86_64" else "arm64"
+  S.runIn args.source [ "lipo", "target/" <> args.target <> "/release/tunein", "-verify_arch", arch ]
   S.run [ "mkdir", "-p", args.output ]
   output <- S.absolute args.output
   source <- S.absolute args.source
