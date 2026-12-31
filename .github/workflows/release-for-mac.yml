@@ -8,6 +8,11 @@ on:
         description: Existing release tag to build and upload
         required: true
         type: string
+      target:
+        description: Rust target to build and upload
+        type: choice
+        default: all
+        options: [all, x86_64-apple-darwin, aarch64-apple-darwin]
 permissions:
   contents: write
 jobs:
@@ -15,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [x86_64-apple-darwin, aarch64-apple-darwin]
+        target: ${{ fromJSON(inputs.target == 'x86_64-apple-darwin' && '["x86_64-apple-darwin"]' || inputs.target == 'aarch64-apple-darwin' && '["aarch64-apple-darwin"]' || '["x86_64-apple-darwin","aarch64-apple-darwin"]') }}
     runs-on: macos-latest
     defaults:
       run:
