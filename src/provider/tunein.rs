@@ -85,6 +85,9 @@ impl Tunein {
 
 #[async_trait]
 impl Provider for Tunein {
+    /// TuneIn has no public click counter.
+    async fn count_click(&self, _station_id: &str) {}
+
     async fn search(&self, name: String) -> Result<Vec<Station>, Error> {
         let results = self.search_results(&name).await?;
         let stations = results.into_iter().map(|x| Station::from(x)).collect();

@@ -5,10 +5,27 @@ use anyhow::Error;
 use async_trait::async_trait;
 use radiobrowser::{ApiStation, ApiTag, RadioBrowserAPI};
 use std::process::exit;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+/// A click that the server does not answer in this time is given up.
+const CLICK_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Set once at start-up, by `--no-clicks` or by `radiobrowser_clicks = false`
+/// in `settings.toml`.
+static CLICKS_OFF: AtomicBool = AtomicBool::new(false);
+
+/// Switches the click (see `Provider::count_click`) off for this run: no
+/// provider that is created afterwards sends one.
+pub fn disable_clicks() {
+    CLICKS_OFF.store(true, Ordering::Relaxed);
+}
 
 pub struct Radiobrowser {
     client: reqwest::Client,
     base_url: String,
+    /// `false`: the user switched the click off, `count_click` sends nothing.
+    clicks: bool,
 }
 
 impl Radiobrowser {
@@ -32,6 +49,7 @@ impl Radiobrowser {
         Self {
             client,
             base_url: base_url.into(),
+            clicks: !CLICKS_OFF.load(Ordering::Relaxed),
         }
     }
 
@@ -105,6 +123,36 @@ impl Provider for Radiobrowser {
             .json::<Vec<ApiTag>>()
             .await?;
         Ok(categories.into_iter().map(|x| x.name).collect())
+    }
+
+    /// Counts one "click" for the station. The API asks every player to
+    /// do this when a user starts to play a stream:
+    /// <https://all.api.radio-browser.info/#Count_station_click>
+    ///
+    /// The request carries the id of the station and nothing else: no
+    /// user id, no cookie, nothing about what was played before. The
+    /// server counts at most one click per station and address per day.
+    /// For that it keeps a salted hash of the address, not the address,
+    /// and removes it after that time. What comes out is public and the
+    /// same for everybody: `clickcount`, `clicktrend` and the lists of
+    /// the most played stations.
+    ///
+    /// Best effort: an id that is not a station uuid is not sent, a
+    /// failed click is ignored, and nothing waits longer than
+    /// `CLICK_TIMEOUT` for it.
+    ///
+    /// The user can switch it off: `radiobrowser_clicks = false` in
+    /// `settings.toml`, or `--no-clicks` for one run.
+    async fn count_click(&self, station_id: &str) {
+        if !self.clicks || !is_valid_uuid(station_id) {
+            return;
+        }
+        let _ = self
+            .client
+            .get(format!("{}/json/url/{}", self.base_url, station_id))
+            .timeout(CLICK_TIMEOUT)
+            .send()
+            .await;
     }
 }
 
@@ -256,5 +304,73 @@ mod tests {
         mock.assert_async().await;
         assert!(categories.len() > 0);
         assert_eq!(categories, vec!["music", "news"]);
+    }
+
+    #[tokio::test]
+    pub async fn test_count_click() {
+        let (mut server, provider) = mock_provider().await;
+        let uuid = "964da563-0601-11e8-ae97-52543be04c81";
+        let mock = server
+            .mock("GET", &format!("/json/url/{}", uuid)[..])
+            .with_header("content-type", "application/json")
+            .with_body(r#"{"ok":true,"message":"retrieved station url"}"#)
+            .create_async()
+            .await;
+
+        provider.count_click(uuid).await;
+
+        mock.assert_async().await;
+    }
+
+    #[tokio::test]
+    pub async fn test_count_click_sends_nothing_when_switched_off() {
+        let (mut server, mut provider) = mock_provider().await;
+        provider.clicks = false;
+        let mock = server
+            .mock("GET", Matcher::Any)
+            .expect(0)
+            .create_async()
+            .await;
+
+        provider
+            .count_click("964da563-0601-11e8-ae97-52543be04c81")
+            .await;
+
+        mock.assert_async().await;
+    }
+
+    #[tokio::test]
+    pub async fn test_count_click_only_for_a_station_uuid() {
+        let (mut server, provider) = mock_provider().await;
+        let mock = server
+            .mock("GET", Matcher::Any)
+            .expect(0)
+            .create_async()
+            .await;
+
+        // A TuneIn id, a name, and a text that would leave the path of the call.
+        provider.count_click("s12345").await;
+        provider.count_click("AlternativeRadio.us").await;
+        provider
+            .count_click("../../json/vote/964da563-0601-11e8-ae97-52543be04c81")
+            .await;
+
+        mock.assert_async().await;
+    }
+
+    #[tokio::test]
+    pub async fn test_count_click_ignores_a_failing_server() {
+        let (mut server, provider) = mock_provider().await;
+        let uuid = "964da563-0601-11e8-ae97-52543be04c81";
+        let mock = server
+            .mock("GET", &format!("/json/url/{}", uuid)[..])
+            .with_status(500)
+            .create_async()
+            .await;
+
+        // Returns nothing and does not panic: playback goes on without the click.
+        provider.count_click(uuid).await;
+
+        mock.assert_async().await;
     }
 }

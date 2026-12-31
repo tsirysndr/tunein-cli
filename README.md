@@ -154,6 +154,8 @@ USAGE:
 
 OPTIONS:
     -h, --help                   Print help information
+        --no-clicks              Do not tell Radio Browser when a station starts to play,
+                                 for this run. Overrides 'radiobrowser_clicks' in settings.toml
     -p, --provider <provider>    The radio provider to use, can be 'tunein' or 'radiobrowser'.
                                  Default is 'tunein' [default: tunein]
     -V, --version                Print version information
@@ -220,6 +222,24 @@ gain = 30   # dB × 10 (+3.0 dB)
 
 # … 9 more [[eq_band_settings]] entries (63, 125, 250, 500, 1k, 2k, 4k, 8k, 16k)
 ```
+
+#### Radio Browser clicks
+
+With the provider `radiobrowser`, tunein-cli tells the Radio Browser API when a station starts to play (a "click"). Radio Browser is a community database without accounts, and the clicks are what its public popularity lists and the `clickcount` of every station are made of. The request carries the id of the station and nothing else; the server counts at most one click per station and address per day and keeps a salted hash of the address for that, not the address.
+
+It is on by default. To switch it off for good, add this line to `settings.toml`:
+
+```toml
+radiobrowser_clicks = false
+```
+
+To switch it off for one run, start with `--no-clicks`, which overrides the setting:
+
+```bash
+tunein --provider radiobrowser --no-clicks play "alternativeradio.us"
+```
+
+The key is not part of the Rockbox schema, so tunein-cli writes it to the file only when it is `false`.
 
 ## 🎹 Keyboard Shortcuts
 

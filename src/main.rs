@@ -75,6 +75,9 @@ A simple CLI to listen to radio stations"#,
         .arg(
             arg!(-p --provider <PROVIDER> "The radio provider to use, can be 'tunein' or 'radiobrowser'. Default is 'tunein'").default_value("tunein")
         )
+        .arg(
+            arg!(--"no-clicks" "Do not tell Radio Browser when a station starts to play, for this run. Overrides 'radiobrowser_clicks' in settings.toml").global(true)
+        )
         .subcommand(
             Command::new("search")
                 .about("Search for a radio station")
@@ -129,6 +132,16 @@ A simple CLI to listen to radio stations"#,
 async fn main() -> Result<(), Error> {
     let matches = cli().get_matches();
     let provider = matches.get_one::<String>("provider").unwrap().to_string();
+
+    // Radio Browser clicks (see `Provider::count_click`) are on by default.
+    // `--no-clicks` switches them off for this run, `radiobrowser_clicks = false`
+    // in settings.toml for good.
+    if matches.get_flag("no-clicks") || !settings::Settings::load().radiobrowser_clicks {
+        // The provider module is compiled twice, into this binary and into
+        // the library that the gRPC server uses: both have to know.
+        crate::provider::radiobrowser::disable_clicks();
+        tunein_cli::provider::radiobrowser::disable_clicks();
+    }
 
     match matches.subcommand() {
         Some(("search", args)) => {
@@ -215,4 +228,20 @@ async fn main() -> Result<(), Error> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cli;
+
+    #[test]
+    fn no_clicks_is_off_by_default_and_can_stand_before_or_after_the_subcommand() {
+        let run = |args: &[&str]| cli().get_matches_from(args).get_flag("no-clicks");
+
+        assert!(!run(&["tunein", "play", "s221580"]));
+        assert!(run(&["tunein", "--no-clicks", "play", "s221580"]));
+        assert!(run(&["tunein", "play", "s221580", "--no-clicks"]));
+        assert!(run(&["tunein", "--no-clicks", "server"]));
+        assert!(run(&["tunein", "--no-clicks"]));
+    }
 }

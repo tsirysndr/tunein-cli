@@ -17,6 +17,17 @@ pub trait Provider {
         limit: u32,
     ) -> Result<Vec<Station>, Error>;
     async fn categories(&self, offset: u32, limit: u32) -> Result<Vec<String>, Error>;
+
+    /// Tell the provider that the user started to play this station.
+    ///
+    /// Radio Browser is a community database without accounts. The only
+    /// way it learns which stations people really listen to is this
+    /// "click": the clicks are what its public popularity lists and the
+    /// `clickcount` of every station are made of. A player that counts
+    /// makes these numbers better for everybody who uses the database,
+    /// the users of this program included. A provider without such a
+    /// counter does nothing here.
+    async fn count_click(&self, station_id: &str);
 }
 
 pub fn is_valid_uuid(uuid: &str) -> bool {

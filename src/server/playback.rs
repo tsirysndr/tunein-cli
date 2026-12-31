@@ -58,6 +58,8 @@ impl PlaybackService for Playback {
         println!("{}", stream_url);
 
         self.cmd_tx.send(PlayerCommand::Play(stream_url)).unwrap();
+        // The stream is starting: let the provider count it (see `Provider::count_click`).
+        client.count_click(&station.id).await;
         Ok(tonic::Response::new(PlayResponse {}))
     }
 
