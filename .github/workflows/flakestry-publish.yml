@@ -30,8 +30,22 @@ jobs:
         run: fluentci run ci checkout-release
         env:
           RELEASE_VERSION: ${{ inputs.tag || github.ref_name }}
+      # Start the publisher in a new step so Bun inherits the installed Nix PATH.
+      - name: Install Nix
+        run: |
+          fluentci run --frozen-lockfile setup-determinate-nix setup --sudo true
+          echo /nix/var/nix/profiles/default/bin >> "$GITHUB_PATH"
+      - name: Check locked flake metadata and outputs
+        run: |
+          cd "$SOURCE_DIRECTORY"
+          nix flake metadata --json --no-write-lock-file > /dev/null
+          nix flake show --json --all-systems --no-write-lock-file > /dev/null
       - name: Publish the selected checkout using nix-publish
-        run: fluentci run ci flakestry-from-env
+        run: |
+          ref=$(git -C "$SOURCE_DIRECTORY" rev-parse HEAD)
+          fluentci run --frozen-lockfile nix-publish flakestry \
+            --project "$SOURCE_DIRECTORY" --run-dir "$(mktemp -d)/flakestry" \
+            --version "$RELEASE_VERSION" --ref "$ref"
         env:
           RELEASE_VERSION: ${{ inputs.tag || github.ref_name }}
           GH_TOKEN: ${{ github.token }}

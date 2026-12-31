@@ -31,8 +31,10 @@ jobs:
         env:
           RELEASE_VERSION: ${{ inputs.tag || github.ref_name }}
       - name: Publish the selected checkout using nix-publish
-        run: fluentci run ci flakehub-from-env
+        run: |
+          FLAKEHUB_PUSH_REV="$(git -C "$SOURCE_DIRECTORY" rev-parse HEAD)"
+          export FLAKEHUB_PUSH_REV
+          fluentci run ci flakehub-from-env
         env:
           RELEASE_VERSION: ${{ inputs.tag || github.ref_name }}
-          GH_TOKEN: ${{ github.token }}
-          GITHUB_TOKEN: ${{ github.token }}
+          FLAKEHUB_PUSH_GITHUB_TOKEN: ${{ github.token }}
