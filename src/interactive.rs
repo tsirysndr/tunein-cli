@@ -799,19 +799,27 @@ impl HubApp {
                 self.help_popup.toggle();
                 return Ok(Action::None);
             }
-            KeyCode::Char('+') | KeyCode::Char('=') => {
+            KeyCode::Char('+') | KeyCode::Char('=')
+                if !matches!(self.ui.screen, Screen::SearchInput | Screen::PlayInput) =>
+            {
                 self.adjust_volume(5.0)?;
                 return Ok(Action::None);
             }
-            KeyCode::Char('-') => {
+            KeyCode::Char('-')
+                if !matches!(self.ui.screen, Screen::SearchInput | Screen::PlayInput) =>
+            {
                 self.adjust_volume(-5.0)?;
                 return Ok(Action::None);
             }
-            KeyCode::Char('x') => {
+            KeyCode::Char('x')
+                if !matches!(self.ui.screen, Screen::SearchInput | Screen::PlayInput) =>
+            {
                 self.stop_playback()?;
                 return Ok(Action::None);
             }
-            KeyCode::Char('f') => {
+            KeyCode::Char('f')
+                if !matches!(self.ui.screen, Screen::SearchInput | Screen::PlayInput) =>
+            {
                 if self.handle_favourite_action()? {
                     return Ok(Action::None);
                 }
