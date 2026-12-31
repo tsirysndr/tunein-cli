@@ -40,13 +40,13 @@ build args = do
     when (info.arch /= "") do
       exec [ "apt-get", "install", "-y", "--no-install-recommends", "gcc-" <> info.triple, "libc6-dev-" <> info.arch <> "-cross", "symlinks" ]
       exec [ "mkdir", "-p", "/build/sysroot", "/tmp/debs" ]
-      let packages = [ "libasound2t64", "libasound2-dev", "libdbus-1-dev", "libdbus-1-3", "libsystemd-dev", "libsystemd0", "libcap2", "libcap-dev", "libpsx2", "libgcrypt20", "libgcrypt20-dev", "libgpg-error0", "libgpg-error-dev", "liblz4-1", "liblz4-dev", "libxxhash0", "libxxhash-dev", "liblzma5", "liblzma-dev", "libzstd1", "libzstd-dev" ]
+      let packages = [ "libasound2t64", "libasound2-dev", "libdbus-1-dev", "libdbus-1-3", "libsystemd-dev", "libsystemd0", "libcap2", "libcap-dev", "libgcrypt20", "libgcrypt20-dev", "libgpg-error0", "libgpg-error-dev", "liblz4-1", "liblz4-dev", "libxxhash0", "libxxhash-dev", "liblzma5", "liblzma-dev", "libzstd1", "libzstd-dev" ]
       S.run ([ "docker", "exec", "--workdir", "/tmp/debs", id, "apt-get", "download" ] <> map (_ <> ":" <> info.arch) packages)
       files <- S.captureIn "." [ "docker", "exec", id, "find", "/tmp/debs", "-name", "*.deb", "-type", "f" ]
       traverse_ (\file -> exec [ "dpkg", "-x", file, "/build/sysroot" ]) (A.filter (_ /= "") (String.split (String.Pattern "\n") (String.trim files)))
       exec [ "symlinks", "-cr", "/build/sysroot" ]
     let paths = [ "/usr/" <> info.triple <> "/lib", "/build/sysroot/usr/lib/" <> info.triple, "/build/sysroot/lib/" <> info.triple ]
-        flags = String.joinWith " " (map ("-Clink-arg=-l" <> _) [ "systemd", "cap", "gcrypt", "gpg-error", "lz4", "lzma", "psx", "xxhash", "zstd" ] <> [ "-C", "linker=" <> info.triple <> "-gcc" ] <> map ("-L" <> _) paths <> map ("-Clink-arg=-Wl,-rpath-link," <> _) paths)
+        flags = String.joinWith " " (map ("-Clink-arg=-l" <> _) [ "systemd", "cap", "gcrypt", "gpg-error", "lz4", "lzma", "xxhash", "zstd" ] <> [ "-C", "linker=" <> info.triple <> "-gcc" ] <> map ("-L" <> _) paths <> map ("-Clink-arg=-Wl,-rpath-link," <> _) paths)
         variables = if info.arch == "" then [] else A.concatMap (\value -> [ "--env", value ])
           [ "PKG_CONFIG_ALLOW_CROSS=1", "PKG_CONFIG_LIBDIR=/build/sysroot/usr/lib/" <> info.triple <> "/pkgconfig:/build/sysroot/usr/share/pkgconfig", "PKG_CONFIG_SYSROOT_DIR=/build/sysroot", "C_INCLUDE_PATH=/build/sysroot/usr/include", "RUSTFLAGS=" <> flags ]
     S.run ([ "docker", "exec", "--workdir", "/src" ] <> variables <> [ id, "cargo", "build", "--release", "--locked", "--target", args.target, "--bin", "tunein" ])

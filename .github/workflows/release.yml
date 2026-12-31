@@ -2,6 +2,12 @@ name: Linux release
 on:
   release:
     types: [created]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build and upload
+        required: true
+        type: string
 permissions:
   contents: write
 jobs:
@@ -26,12 +32,12 @@ jobs:
       - name: Select tagged application source
         run: fluentci run ci checkout-release
         env:
-          RELEASE_VERSION: ${{ github.ref_name }}
+          RELEASE_VERSION: ${{ inputs.tag || github.ref_name }}
       - name: Build, package and publish using typed components
         run: fluentci run ci linux-release-from-env
         env:
           TARGET: ${{ matrix.target }}
-          RELEASE_VERSION: ${{ github.ref_name }}
+          RELEASE_VERSION: ${{ inputs.tag || github.ref_name }}
           GH_TOKEN: ${{ github.token }}
           FURY_TOKEN: ${{ secrets.FURY_TOKEN }}
           FURY_ACCOUNT: ${{ secrets.FURY_ACCOUNT }}

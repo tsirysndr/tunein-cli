@@ -11,7 +11,7 @@ import Data.Array as A
 import Data.Either (either)
 import Data.String as String
 import Effect (Effect)
-import Effect.Exception (throw)
+import Effect.Exception (catchException, throw)
 import FluentCI.Plugin as P
 
 -- Reuse the pinned bootstrap tools only after checking their actual native versions.
@@ -118,7 +118,7 @@ macosRelease args = do
 githubAssets :: { directory :: String, tag :: String, create :: Boolean } -> Effect String
 githubAssets args = do
   unless (V.validVersion args.tag) (throw "Invalid release tag")
-  void D.setupGh
+  catchException (const (void D.setupGh)) (S.run [ "gh", "--version" ])
   files <- A.filter S.releaseAsset <$> S.files args.directory
   when (A.null files) (throw "No release assets found")
   when args.create do
