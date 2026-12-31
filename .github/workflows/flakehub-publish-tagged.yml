@@ -27,4 +27,3 @@ jobs:
           visibility: public
           tag: ${{ inputs.tag || github.ref_name }}
           rev: ${{ steps.release.outputs.commit }}
-          github-token: ${{ secrets.FLAKEHUB_PUSH_GITHUB_TOKEN }}
