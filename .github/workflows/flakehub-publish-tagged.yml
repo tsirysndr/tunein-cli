@@ -14,27 +14,17 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-24.04
-    defaults:
-      run:
-        shell: bash
     steps:
       - uses: actions/checkout@v4
+        id: release
         with:
-          ref: ${{ github.workflow_sha }}
-          fetch-depth: 0
-      - uses: fluentci-io/setup-fluentci@next
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+          persist-credentials: false
+      - uses: DeterminateSystems/nix-installer-action@c8249a3f7a40404c74628cf4686960563414c544
+      - uses: DeterminateSystems/flakehub-push@377e1b7e37762a6593d452bbe39e9b9b144e950e
         with:
-          version: v0.17.3
-      - uses: ./.github/actions/fluentci-toolchain
-      - name: Select tagged application source
-        run: fluentci run ci checkout-release
-        env:
-          RELEASE_VERSION: ${{ inputs.tag || github.ref_name }}
-      - name: Publish the selected checkout using nix-publish
-        run: |
-          FLAKEHUB_PUSH_REV="$(git -C "$SOURCE_DIRECTORY" rev-parse HEAD)"
-          export FLAKEHUB_PUSH_REV
-          fluentci run ci flakehub-from-env
-        env:
-          RELEASE_VERSION: ${{ inputs.tag || github.ref_name }}
-          FLAKEHUB_PUSH_GITHUB_TOKEN: ${{ secrets.FLAKEHUB_PUSH_GITHUB_TOKEN }}
+          name: tsirysndr/tunein-cli
+          visibility: public
+          tag: ${{ inputs.tag || github.ref_name }}
+          rev: ${{ steps.release.outputs.commit }}
+          github-token: ${{ secrets.FLAKEHUB_PUSH_GITHUB_TOKEN }}
